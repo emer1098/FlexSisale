@@ -14,6 +14,7 @@ export interface CartItem {
     id: string;
     nombre: string;
     codigo: string;
+    imagen?: string;
     precioUnitario: number;
     precioMayorista?: number;
   };
@@ -35,6 +36,7 @@ export default function POSInterface() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cliente, setCliente] = useState<Cliente | null>(null);
   const [descuento, setDescuento] = useState(0);
+  const [tipoDescuento, setTipoDescuento] = useState<'monto' | 'porcentaje'>('monto');
   const [metodoPago, setMetodoPago] = useState<'Efectivo' | 'Tarjeta' | 'Transferencia'>('Efectivo');
   const [tipoComprobante, setTipoComprobante] = useState<'Boleta' | 'Factura'>('Boleta');
   const [isProcessing, setIsProcessing] = useState(false);
@@ -72,6 +74,7 @@ export default function POSInterface() {
             id: producto._id,
             nombre: producto.nombre,
             codigo: producto.codigo,
+            imagen: producto.imagen,
             precioUnitario: producto.precioUnitario,
             precioMayorista: producto.precioMayorista,
           },
@@ -115,17 +118,19 @@ export default function POSInterface() {
 
   const calcularTotales = () => {
     const subtotalTotal = cart.reduce((sum, item) => sum + item.subtotal, 0);
-    const descuentoAplicado = Math.min(descuento, subtotalTotal);
+    const descuentoCalc = tipoDescuento === 'porcentaje'
+      ? Number((subtotalTotal * (Math.min(descuento, 100) / 100)).toFixed(2))
+      : descuento;
+    const descuentoAplicado = Math.min(descuentoCalc, subtotalTotal);
     const total = Number((subtotalTotal - descuentoAplicado).toFixed(2));
-    const subtotalNeto = Number((total / 1.18).toFixed(2));
-    const igv = Number((total - subtotalNeto).toFixed(2));
 
-    return {
-      subtotal: subtotalNeto,
-      igv,
-      descuentoAplicado,
-      total,
-    };
+    if (tipoComprobante === 'Factura') {
+      const subtotalNeto = Number((total / 1.18).toFixed(2));
+      const igv = Number((total - subtotalNeto).toFixed(2));
+      return { subtotal: subtotalNeto, igv, descuentoAplicado, total };
+    }
+
+    return { subtotal: total, igv: 0, descuentoAplicado, total };
   };
 
   const completarVenta = async () => {
@@ -152,13 +157,12 @@ export default function POSInterface() {
       const detalles = cart.map((item) => ({
         producto: item.producto.id,
         cantidad: item.cantidad,
-        precioUnitario: item.precioUnitario,
       }));
 
       const response = await apiClient.post('/ventas', {
         detalles,
         cliente: cliente?.id,
-        descuento,
+        descuento: descuentoAplicado,
         metodoPago,
         tipoComprobante,
       });
@@ -231,6 +235,9 @@ export default function POSInterface() {
             onMetodoPagoChange={setMetodoPago}
             descuentoManual={descuento}
             onDescuentoChange={setDescuento}
+            tipoDescuento={tipoDescuento}
+            onTipoDescuentoChange={setTipoDescuento}
+            tipoComprobante={tipoComprobante}
             onCompleteVenta={completarVenta}
             isProcessing={isProcessing}
           />

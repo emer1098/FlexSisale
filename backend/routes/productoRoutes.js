@@ -5,6 +5,7 @@ const {
   obtenerProductoPorId,
   buscarProductos,
   actualizarProducto,
+  eliminarProducto,
   desactivarProducto,
 } = require('../controllers/productoController');
 const { protect, authorize } = require('../middleware/auth');
@@ -18,6 +19,7 @@ router.get('/', obtenerProductos);
 router.get('/buscar', buscarProductos);
 router.get('/:id', obtenerProductoPorId);
 router.put('/:id', authorize('Administrador'), actualizarProducto);
+router.delete('/:id', authorize('Administrador'), eliminarProducto);
 router.patch('/:id/desactivar', authorize('Administrador'), desactivarProducto);
 
 module.exports = router;

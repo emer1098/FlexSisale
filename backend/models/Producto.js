@@ -37,6 +37,10 @@ const productoSchema = new mongoose.Schema(
       default: 0,
       min: [0, 'El stock no puede ser negativo'],
     },
+    imagen: {
+      type: String,
+      trim: true,
+    },
     categoria: {
       type: String,
       required: true,

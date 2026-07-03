@@ -121,10 +121,12 @@ export default function ReciboPage({ params }: { params: Promise<{ id: string }>
                 <span>-S/ {venta.descuento.toFixed(2)}</span>
               </div>
             )}
-            <div className="flex justify-between">
-              <span>IGV (18%):</span>
-              <span>S/ {venta.igv.toFixed(2)}</span>
-            </div>
+            {venta.tipoComprobante === 'Factura' && (
+              <div className="flex justify-between">
+                <span>IGV (18%):</span>
+                <span>S/ {venta.igv.toFixed(2)}</span>
+              </div>
+            )}
             <div className="flex justify-between font-bold text-lg mt-2">
               <span>TOTAL:</span>
               <span>S/ {venta.total.toFixed(2)}</span>

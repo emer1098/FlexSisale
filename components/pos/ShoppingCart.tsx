@@ -2,6 +2,8 @@
 
 import { CartItem } from './POSInterface';
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:5000';
+
 interface ShoppingCartProps {
   items: CartItem[];
   onRemove: (productoId: string) => void;
@@ -9,6 +11,11 @@ interface ShoppingCartProps {
 }
 
 export default function ShoppingCart({ items, onRemove, onUpdateQuantity }: ShoppingCartProps) {
+  const imgSrc = (imagen?: string) => {
+    if (!imagen) return '';
+    return imagen.startsWith('http') ? imagen : `${API_URL}${imagen}`;
+  };
+
   return (
     <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6 flex flex-col h-full overflow-hidden">
       <div className="flex items-center justify-between mb-4">
@@ -50,18 +57,29 @@ export default function ShoppingCart({ items, onRemove, onUpdateQuantity }: Shop
                 
                 return (
                   <tr key={item.producto.id} className="hover:bg-gray-50/50 group transition-colors">
-                    {/* Product Name & Code */}
-                    <td className="py-4 pl-2">
-                      <p className="font-bold text-gray-800 group-hover:text-blue-600 transition-colors">
-                        {item.producto.nombre}
-                      </p>
-                      <p className="text-[11px] text-gray-400 font-mono mt-0.5">
-                        Cód: {item.producto.codigo}
-                      </p>
+                    {/* Product Name, Image & Code */}
+                    <td className="py-3 pl-2">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-lg overflow-hidden border border-gray-100 bg-gray-50 flex-shrink-0 flex items-center justify-center">
+                          {item.producto.imagen ? (
+                            <img src={imgSrc(item.producto.imagen)} alt={item.producto.nombre} className="w-full h-full object-cover" />
+                          ) : (
+                            <span className="text-sm text-gray-300">📦</span>
+                          )}
+                        </div>
+                        <div>
+                          <p className="font-bold text-gray-800 group-hover:text-blue-600 transition-colors">
+                            {item.producto.nombre}
+                          </p>
+                          <p className="text-[11px] text-gray-400 font-mono mt-0.5">
+                            Cód: {item.producto.codigo}
+                          </p>
+                        </div>
+                      </div>
                     </td>
 
                     {/* Quantity Input */}
-                    <td className="py-4 text-center">
+                    <td className="py-3 text-center">
                       <div className="inline-flex items-center border border-gray-200 rounded-lg overflow-hidden bg-white shadow-sm">
                         <button
                           type="button"
@@ -88,7 +106,7 @@ export default function ShoppingCart({ items, onRemove, onUpdateQuantity }: Shop
                     </td>
 
                     {/* Price and Wholesale Badge */}
-                    <td className="py-4 text-right">
+                    <td className="py-3 text-right">
                       {isWholesale ? (
                         <div className="flex flex-col items-end">
                           <span className="text-xs text-gray-400 line-through">
@@ -109,12 +127,12 @@ export default function ShoppingCart({ items, onRemove, onUpdateQuantity }: Shop
                     </td>
 
                     {/* Subtotal */}
-                    <td className="py-4 text-right font-bold text-gray-900">
+                    <td className="py-3 text-right font-bold text-gray-900">
                       S/ {item.subtotal.toFixed(2)}
                     </td>
 
                     {/* Delete button */}
-                    <td className="py-4 text-center">
+                    <td className="py-3 text-center">
                       <button
                         type="button"
                         onClick={() => onRemove(item.producto.id)}

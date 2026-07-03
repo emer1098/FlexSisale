@@ -5,6 +5,7 @@ const {
   obtenerVentaPorId,
   cancelarVenta,
   obtenerResumenVentas,
+  obtenerHistorialClientes,
 } = require('../controllers/ventaController');
 const { protect, authorize } = require('../middleware/auth');
 
@@ -15,6 +16,7 @@ router.use(protect);
 router.post('/', crearVenta);
 router.get('/', obtenerVentas);
 router.get('/resumen', obtenerResumenVentas);
+router.get('/historial-clientes', obtenerHistorialClientes);
 router.get('/:id', obtenerVentaPorId);
 router.patch('/:id/cancelar', authorize('Administrador'), cancelarVenta);
 

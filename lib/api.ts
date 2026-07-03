@@ -72,6 +72,10 @@ export class APIClient {
       body: JSON.stringify(data),
     });
   }
+
+  async delete(endpoint: string) {
+    return this.request(endpoint, { method: 'DELETE' });
+  }
 }
 
 export const apiClient = new APIClient();

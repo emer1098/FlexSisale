@@ -20,7 +20,20 @@ export default function CustomerInfo({
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchingAPI, setIsSearchingAPI] = useState(false);
   const [noResults, setNoResults] = useState(false);
-  const searchTimeout = useRef<ReturnType<typeof setTimeout>>();
+  const [suggestions, setSuggestions] = useState<Cliente[]>([]);
+  const [showDropdown, setShowDropdown] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setShowDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const handleTipoComprobanteChange = (tipo: 'Boleta' | 'Factura') => {
     if (tipo !== tipoComprobante) {
@@ -28,6 +41,8 @@ export default function CustomerInfo({
       setSearchQuery('');
       onClienteChange(null);
       setNoResults(false);
+      setSuggestions([]);
+      setShowDropdown(false);
     }
   };
 
@@ -40,9 +55,18 @@ export default function CustomerInfo({
     
     setSearchQuery(truncated);
     setNoResults(false);
-    clearTimeout(searchTimeout.current);
+    
+    if (truncated.length < 4) {
+      setSuggestions([]);
+      setShowDropdown(false);
+      if (truncated.length === 0) onClienteChange(null);
+    }
 
-    if (truncated.length !== maxLength) {
+    if (searchTimeout.current) {
+      clearTimeout(searchTimeout.current);
+    }
+
+    if (truncated.length < 4) {
       return;
     }
 
@@ -51,22 +75,41 @@ export default function CustomerInfo({
       try {
         const response = await apiClient.get(`/clientes/buscar?q=${truncated}`);
         
-        if (response.cliente && response.cliente._id) {
-          onClienteChange({
-            id: response.cliente._id,
-            nombre: response.cliente.nombre,
-            dni: response.cliente.dni,
-            ruc: response.cliente.ruc,
-            email: response.cliente.email,
-          });
+        if (response.clientes && response.clientes.length > 0) {
+          const mappedSuggestions = response.clientes.map((c: any) => ({
+            id: c._id,
+            nombre: c.nombre,
+            dni: c.dni,
+            ruc: c.ruc,
+            email: c.email,
+          }));
+          
+          setSuggestions(mappedSuggestions);
+          setShowDropdown(true);
           setNoResults(false);
+
+          if (truncated.length === maxLength && !cliente) {
+             const exactMatch = mappedSuggestions.find((c: Cliente) => (tipoComprobante === 'Factura' ? c.ruc === truncated : c.dni === truncated));
+             if (exactMatch) {
+                onClienteChange(exactMatch);
+                setShowDropdown(false);
+             }
+          }
         } else {
-          onClienteChange(null);
-          setNoResults(true);
+          setSuggestions([]);
+          setShowDropdown(false);
+          if (truncated.length === maxLength) {
+            onClienteChange(null);
+            setNoResults(true);
+          }
         }
       } catch (error) {
         console.error('Error searching client:', error);
-        setNoResults(true);
+        setSuggestions([]);
+        setShowDropdown(false);
+        if (truncated.length === maxLength) {
+          setNoResults(true);
+        }
       } finally {
         setIsSearchingAPI(false);
       }
@@ -120,16 +163,17 @@ export default function CustomerInfo({
               </span>
             )}
           </label>
-          <div className="relative">
+          <div className="relative" ref={dropdownRef}>
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => handleSearchDNIRUC(e.target.value)}
+              onFocus={() => { if (suggestions.length > 0) setShowDropdown(true); }}
               maxLength={tipoComprobante === 'Factura' ? 11 : 8}
               placeholder={
                 tipoComprobante === 'Factura'
-                  ? 'Ingresa RUC de 11 dígitos'
-                  : 'Ingresa DNI de 8 dígitos'
+                  ? 'Ingresa RUC (mínimo 4 dígitos)'
+                  : 'Ingresa DNI (mínimo 4 dígitos)'
               }
               className={`w-full pl-3 pr-10 py-2 border rounded-lg text-sm transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
                 tipoComprobante === 'Factura' && !cliente
@@ -140,6 +184,27 @@ export default function CustomerInfo({
             <div className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">
               {tipoComprobante === 'Factura' ? '🏢' : '🆔'}
             </div>
+            
+            {showDropdown && suggestions.length > 0 && (
+              <ul className="absolute z-10 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                {suggestions.map((sug) => (
+                  <li
+                    key={sug.id}
+                    onClick={() => {
+                      onClienteChange(sug);
+                      setSearchQuery(tipoComprobante === 'Factura' ? (sug.ruc || '') : (sug.dni || ''));
+                      setShowDropdown(false);
+                    }}
+                    className="px-3 py-2 text-sm hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-b-0"
+                  >
+                    <div className="font-semibold text-gray-800">{sug.nombre}</div>
+                    <div className="text-xs text-gray-500">
+                      {sug.dni && `DNI: ${sug.dni}`} {sug.ruc && `RUC: ${sug.ruc}`}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           {noResults && (
             <p className="text-[11px] text-red-500 mt-1 font-medium">

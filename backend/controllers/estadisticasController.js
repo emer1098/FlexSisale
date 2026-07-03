@@ -91,6 +91,26 @@ exports.obtenerEstadisticas = asyncHandler(async (req, res, next) => {
     .sort({ stock: 1 })
     .limit(10);
 
+  // 5. Últimas 5 transacciones
+  const ultimasVentas = await Venta.find({})
+    .populate('usuario', 'nombre')
+    .populate('cliente', 'nombre')
+    .sort({ fecha: -1 })
+    .limit(5)
+    .lean();
+
+  const ultimasTransacciones = ultimasVentas.map(v => ({
+    _id: v._id,
+    numeroVenta: v.numeroVenta,
+    fecha: v.fecha,
+    total: v.total,
+    estado: v.estado,
+    tipoComprobante: v.tipoComprobante,
+    metodoPago: v.metodoPago,
+    cliente: v.cliente,
+    usuario: v.usuario,
+  }));
+
   // 4. Productos más vendidos
   const topProductos = await Venta.aggregate([
     { $match: { estado: 'Completada' } },
@@ -131,7 +151,8 @@ exports.obtenerEstadisticas = asyncHandler(async (req, res, next) => {
       ventasSemana,
       inventario: inventarioStats.length > 0 ? inventarioStats[0] : null,
       stockBajo,
-      topProductos
+      topProductos,
+      ultimasTransacciones
     }
   });
 });

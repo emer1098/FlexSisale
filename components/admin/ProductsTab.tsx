@@ -1,13 +1,16 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { apiClient } from '@/lib/api';
 import { Button } from '@/components/ui/button';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:5000';
 
 interface Producto {
   _id: string;
   codigo: string;
   nombre: string;
+  imagen?: string;
   precioUnitario: number;
   precioMayorista?: number;
   costoUnitario: number;
@@ -23,15 +26,21 @@ export default function ProductsTab() {
   const [selectedCategory, setSelectedCategory] = useState<string>('Todas');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({ precioUnitario: '', precioMayorista: '', costoUnitario: '', stock: '' });
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [uploadingImg, setUploadingImg] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const editFileInputRef = useRef<HTMLInputElement>(null);
   const [formData, setFormData] = useState({
     codigo: '',
     nombre: '',
+    imagen: '',
     precioUnitario: '',
     precioMayorista: '',
     costoUnitario: '',
     stock: '',
     categoria: '',
   });
+  const [editImagen, setEditImagen] = useState('');
 
   useEffect(() => {
     loadProductos();
@@ -48,19 +57,45 @@ export default function ProductsTab() {
     }
   };
 
+  const handleUpload = async (file: File, onUrl: (url: string) => void) => {
+    setUploadingImg(true);
+    try {
+      const form = new FormData();
+      form.append('imagen', file);
+      const token = localStorage.getItem('token');
+      const res = await fetch(`${API_URL}/api/upload`, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: form,
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'No se pudo subir la imagen');
+      }
+
+      onUrl(data.url);
+    } catch (err) {
+      console.error('Upload error:', err);
+      alert(err instanceof Error ? err.message : 'No se pudo subir la imagen');
+    } finally {
+      setUploadingImg(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       await apiClient.post('/productos', {
         codigo: formData.codigo,
         nombre: formData.nombre,
+        imagen: formData.imagen || undefined,
         precioUnitario: parseFloat(formData.precioUnitario),
         precioMayorista: formData.precioMayorista ? parseFloat(formData.precioMayorista) : undefined,
         costoUnitario: parseFloat(formData.costoUnitario || '0'),
         stock: parseInt(formData.stock),
         categoria: formData.categoria,
       });
-      setFormData({ codigo: '', nombre: '', precioUnitario: '', precioMayorista: '', costoUnitario: '', stock: '', categoria: '' });
+      setFormData({ codigo: '', nombre: '', imagen: '', precioUnitario: '', precioMayorista: '', costoUnitario: '', stock: '', categoria: '' });
       setShowForm(false);
       loadProductos();
     } catch (error: any) {
@@ -70,6 +105,7 @@ export default function ProductsTab() {
 
   const handleEditClick = (producto: Producto) => {
     setEditingId(producto._id);
+    setEditImagen(producto.imagen || '');
     setEditForm({
       precioUnitario: producto.precioUnitario.toString(),
       precioMayorista: (producto.precioMayorista ?? '').toString(),
@@ -80,13 +116,25 @@ export default function ProductsTab() {
 
   const handleSaveEdit = async (id: string) => {
     try {
-      await apiClient.put(`/productos/${id}`, {
+      const data: any = {
         precioUnitario: parseFloat(editForm.precioUnitario),
         precioMayorista: editForm.precioMayorista ? parseFloat(editForm.precioMayorista) : null,
         costoUnitario: parseFloat(editForm.costoUnitario || '0'),
         stock: parseInt(editForm.stock),
-      });
+      };
+      if (editImagen) data.imagen = editImagen;
+      await apiClient.put(`/productos/${id}`, data);
       setEditingId(null);
+      loadProductos();
+    } catch (error: any) {
+      alert(error.message);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    try {
+      await apiClient.delete(`/productos/${id}`);
+      setDeletingId(null);
       loadProductos();
     } catch (error: any) {
       alert(error.message);
@@ -126,6 +174,35 @@ export default function ProductsTab() {
               required
               className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
             />
+            <div className="col-span-2">
+              <div className="flex gap-2 items-center">
+                <input
+                  type="text"
+                  placeholder="URL de imagen (opcional)"
+                  value={formData.imagen}
+                  onChange={(e) => setFormData({ ...formData, imagen: e.target.value })}
+                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                />
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleUpload(file, (url) => setFormData({ ...formData, imagen: url }));
+                  }}
+                />
+                <Button type="button" variant="secondary" onClick={() => fileInputRef.current?.click()} disabled={uploadingImg}>
+                  {uploadingImg ? 'Subiendo...' : 'Subir'}
+                </Button>
+              </div>
+              {formData.imagen && (
+                <div className="mt-2">
+                  <img src={formData.imagen.startsWith('http') ? formData.imagen : `${API_URL}${formData.imagen}`} alt="Preview" className="w-16 h-16 object-cover rounded border" />
+                </div>
+              )}
+            </div>
             <input
               type="number"
               step="0.01"
@@ -195,6 +272,7 @@ export default function ProductsTab() {
         <table className="w-full text-sm">
           <thead className="bg-gray-50 border-b border-gray-200">
             <tr>
+              <th className="px-6 py-3 text-left font-semibold text-gray-700">Imagen</th>
               <th className="px-6 py-3 text-left font-semibold text-gray-700">Código</th>
               <th className="px-6 py-3 text-left font-semibold text-gray-700">Nombre</th>
               <th className="px-6 py-3 text-right font-semibold text-gray-700">Costo</th>
@@ -209,6 +287,19 @@ export default function ProductsTab() {
           <tbody className="divide-y divide-gray-200">
             {filteredProductos.map((producto) => (
               <tr key={producto._id} className="hover:bg-gray-50">
+                <td className="px-6 py-4">
+                  <div className="w-12 h-12 rounded-lg overflow-hidden border border-gray-200 bg-gray-50 flex items-center justify-center">
+                    {producto.imagen ? (
+                      <img
+                        src={producto.imagen.startsWith('http') ? producto.imagen : `${API_URL}${producto.imagen}`}
+                        alt={producto.nombre}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-lg text-gray-300">📦</span>
+                    )}
+                  </div>
+                </td>
                 <td className="px-6 py-4">{producto.codigo}</td>
                 <td className="px-6 py-4 font-medium text-gray-900">{producto.nombre}</td>
                 <td className="px-6 py-4 text-right">
@@ -281,12 +372,54 @@ export default function ProductsTab() {
                 </td>
                 <td className="px-6 py-4 text-center">
                   {editingId === producto._id ? (
-                    <div className="flex gap-3 justify-center">
-                      <button onClick={() => handleSaveEdit(producto._id)} className="text-green-600 hover:text-green-800 text-sm font-semibold">Guardar</button>
-                      <button onClick={() => setEditingId(null)} className="text-gray-500 hover:text-gray-700 text-sm font-medium">Cancelar</button>
+                    <div className="flex flex-col gap-2 items-center">
+                      <div className="flex gap-2 items-center">
+                        <input
+                          type="text"
+                          placeholder="URL imagen"
+                          value={editImagen}
+                          onChange={(e) => setEditImagen(e.target.value)}
+                          className="w-24 px-2 py-1 text-xs border border-blue-500 rounded"
+                        />
+                        <input
+                          ref={editFileInputRef}
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) handleUpload(file, (url) => setEditImagen(url));
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => editFileInputRef.current?.click()}
+                          className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded hover:bg-blue-200 border border-blue-200 font-medium"
+                        >
+                          Subir Archivo
+                        </button>
+                      </div>
+                      {editImagen && (
+                        <img src={editImagen.startsWith('http') ? editImagen : `${API_URL}${editImagen}`} alt="" className="w-10 h-10 object-cover rounded border" />
+                      )}
+                      <div className="flex gap-3">
+                        <button onClick={() => handleSaveEdit(producto._id)} className="text-green-600 hover:text-green-800 text-sm font-semibold">Guardar</button>
+                        <button onClick={() => setEditingId(null)} className="text-gray-500 hover:text-gray-700 text-sm font-medium">Cancelar</button>
+                      </div>
                     </div>
                   ) : (
-                    <button onClick={() => handleEditClick(producto)} className="text-blue-600 hover:text-blue-800 text-sm font-medium">Editar</button>
+                    <div className="flex gap-3 justify-center">
+                      <button onClick={() => handleEditClick(producto)} className="text-blue-600 hover:text-blue-800 text-sm font-medium">Editar</button>
+                      {deletingId === producto._id ? (
+                        <div className="flex gap-2 items-center">
+                          <span className="text-xs text-red-600 font-medium">¿Eliminar?</span>
+                          <button onClick={() => handleDelete(producto._id)} className="text-red-600 hover:text-red-800 text-sm font-semibold">Sí</button>
+                          <button onClick={() => setDeletingId(null)} className="text-gray-500 hover:text-gray-700 text-sm font-medium">No</button>
+                        </div>
+                      ) : (
+                        <button onClick={() => setDeletingId(producto._id)} className="text-red-500 hover:text-red-700 text-sm font-medium">Eliminar</button>
+                      )}
+                    </div>
                   )}
                 </td>
               </tr>

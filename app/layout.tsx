@@ -26,7 +26,7 @@ export const metadata: Metadata = {
         media: '(prefers-color-scheme: dark)',
       },
       {
-        url: '/icon.svg?v=2',
+        url: '/icon.jpg?v=2',
         type: 'image/svg+xml',
       },
     ],

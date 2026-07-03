@@ -7,6 +7,7 @@ const productoSchema = z.object({
   codigo: z.string().min(1, 'El código es requerido'),
   nombre: z.string().min(1, 'El nombre es requerido'),
   descripcion: z.string().optional(),
+  imagen: z.string().optional().nullable(),
   precioUnitario: z.number().min(0, 'El precio debe ser mayor o igual a 0'),
   precioMayorista: z.number().min(0, 'El precio mayorista debe ser mayor o igual a 0').optional().nullable(),
   costoUnitario: z.number().min(0, 'El costo debe ser mayor o igual a 0').optional().nullable(),
@@ -108,6 +109,19 @@ exports.actualizarProducto = asyncHandler(async (req, res, next) => {
   res.status(200).json({
     success: true,
     producto,
+  });
+});
+
+exports.eliminarProducto = asyncHandler(async (req, res, next) => {
+  const producto = await Producto.findByIdAndDelete(req.params.id);
+
+  if (!producto) {
+    throw new AppError('Producto no encontrado', 404);
+  }
+
+  res.status(200).json({
+    success: true,
+    mensaje: 'Producto eliminado correctamente',
   });
 });
 

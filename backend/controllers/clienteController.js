@@ -82,26 +82,24 @@ exports.buscarClientePorDNIRUC = asyncHandler(async (req, res, next) => {
     throw new AppError('La búsqueda debe tener al menos 2 caracteres', 400);
   }
 
-  const clienteLocal = await Cliente.findOne({
+  const clientesLocales = await Cliente.find({
     $or: [
-      { dni: { $regex: q, $options: 'i' } },
-      { ruc: { $regex: q, $options: 'i' } },
+      { dni: { $regex: `^${q}`, $options: 'i' } },
+      { ruc: { $regex: `^${q}`, $options: 'i' } },
       { nombre: { $regex: q, $options: 'i' } },
     ],
     estado: 'Activo',
-  });
+  }).limit(5);
 
-  if (clienteLocal) {
-    return res.status(200).json({
-      success: true,
-      cliente: clienteLocal,
-    });
-  }
+  let clienteExterno = null;
+  const isExactDNI = q.length === 8;
+  const isExactRUC = q.length === 11;
+  const exactLocalMatch = clientesLocales.find(c => (isExactDNI && c.dni === q) || (isExactRUC && c.ruc === q));
 
-  if (q.length === 8 || q.length === 11) {
+  if ((isExactDNI || isExactRUC) && !exactLocalMatch) {
     try {
       let nombreExt = '';
-      if (q.length === 8) {
+      if (isExactDNI) {
         const resExt = await fetch(`https://api.apis.net.pe/v1/dni?numero=${q}`);
         if (resExt.ok) {
           const data = await resExt.json();
@@ -116,25 +114,33 @@ exports.buscarClientePorDNIRUC = asyncHandler(async (req, res, next) => {
       }
 
       if (nombreExt) {
-        const nuevoCliente = await Cliente.create({
-          nombre: nombreExt,
-          dni: q.length === 8 ? q : undefined,
-          ruc: q.length === 11 ? q : undefined,
-        });
-
-        return res.status(200).json({
-          success: true,
-          cliente: nuevoCliente,
-        });
+        clienteExterno = await Cliente.findOneAndUpdate(
+          { $or: [{ dni: isExactDNI ? q : 'impossible_dni' }, { ruc: isExactRUC ? q : 'impossible_ruc' }] },
+          {
+             $set: {
+                nombre: nombreExt,
+                dni: isExactDNI ? q : undefined,
+                ruc: isExactRUC ? q : undefined,
+                estado: 'Activo'
+             }
+          },
+          { new: true, upsert: true }
+        );
+        
+        // Si no estaba en la lista de locales (por estar inactivo o no existir), lo agregamos
+        if (!clientesLocales.find(c => c._id.toString() === clienteExterno._id.toString())) {
+          clientesLocales.push(clienteExterno);
+        }
       }
     } catch (err) {
-      console.error('Error fetching from external API:', err);
+      console.error('Error fetching from external API or saving:', err);
     }
   }
 
   res.status(200).json({
     success: true,
-    cliente: null,
+    clientes: clientesLocales,
+    cliente: clientesLocales.length > 0 ? clientesLocales[0] : null
   });
 });
 

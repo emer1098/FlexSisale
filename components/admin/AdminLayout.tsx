@@ -8,15 +8,23 @@ import ProductsTab from './ProductsTab';
 import VentasTab from './VentasTab';
 import UsuariosTab from './UsuariosTab';
 import DashboardTab from './DashboardTab';
+import HistorialClientesTab from './HistorialClientesTab';
+import ReporteDiarioTab from './ReporteDiarioTab';
+import ReportePorPeriodoTab from './ReportePorPeriodoTab';
+import StockMovimientoTab from './StockMovimientoTab';
 
 export default function AdminLayout() {
   const { usuario, logout } = useAuth();
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'productos' | 'ventas' | 'usuarios'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'productos' | 'ventas' | 'usuarios' | 'historial' | 'reporte' | 'reporte-periodo' | 'stock'>('dashboard');
 
   const tabs = [
     { id: 'dashboard', label: ' Dashboard' },
     { id: 'productos', label: 'Productos' },
     { id: 'ventas', label: 'Ventas' },
+    { id: 'historial', label: 'Historial Clientes' },
+    { id: 'reporte', label: 'Reporte Diario' },
+    { id: 'reporte-periodo', label: 'Reporte por Periodo' },
+    { id: 'stock', label: 'Mov. Stock' },
     { id: 'usuarios', label: 'Usuarios' },
   ];
 
@@ -68,6 +76,10 @@ export default function AdminLayout() {
           {activeTab === 'dashboard' && <DashboardTab />}
           {activeTab === 'productos' && <ProductsTab />}
           {activeTab === 'ventas' && <VentasTab />}
+          {activeTab === 'historial' && <HistorialClientesTab />}
+          {activeTab === 'reporte' && <ReporteDiarioTab />}
+          {activeTab === 'reporte-periodo' && <ReportePorPeriodoTab />}
+          {activeTab === 'stock' && <StockMovimientoTab />}
           {activeTab === 'usuarios' && <UsuariosTab />}
         </div>
       </div>

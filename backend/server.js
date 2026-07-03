@@ -4,6 +4,8 @@ const cors = require('cors');
 const connectDB = require('./config/database');
 const { globalErrorHandler } = require('./middleware/errorHandler');
 
+const path = require('path');
+
 // Import routes
 const authRoutes = require('./routes/authRoutes');
 const productoRoutes = require('./routes/productoRoutes');
@@ -11,6 +13,8 @@ const clienteRoutes = require('./routes/clienteRoutes');
 const ventaRoutes = require('./routes/ventaRoutes');
 const estadisticasRoutes = require('./routes/estadisticasRoutes');
 const chatRoutes = require('./routes/chatRoutes');
+const uploadRoutes = require('./routes/uploadRoutes');
+const stockMovimientoRoutes = require('./routes/stockMovimientoRoutes');
 
 // Initialize app
 const app = express();
@@ -28,6 +32,7 @@ for (const varName of requiredEnvVars) {
 app.use(cors({ origin: process.env.CORS_ORIGIN || 'http://localhost:3000' }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Health check
 app.get('/api/health', (req, res) => {
@@ -41,6 +46,8 @@ app.use('/api/clientes', clienteRoutes);
 app.use('/api/ventas', ventaRoutes);
 app.use('/api/estadisticas', estadisticasRoutes);
 app.use('/api/chat', chatRoutes);
+app.use('/api/upload', uploadRoutes);
+app.use('/api/stock-movimientos', stockMovimientoRoutes);
 
 // 404 handler
 app.use((req, res) => {
